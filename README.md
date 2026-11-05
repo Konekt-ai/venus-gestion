@@ -275,6 +275,12 @@ la tienda (con **Salidas** o con el botón **A tianguis** de cada modelo).
 Cada venta queda guardada en la tabla `tianguis_ventas`, en centavos, junto
 con el precio registrado en ese momento.
 
+Tambien se puede cobrar en el tianguis con **la caja** (el SUNMI, caja
+`T1`): sus tickets aparecen aqui en **Ventas** con su folio (`T1-000001`), y
+cuentan como tianguis en la pantalla **Ventas** y en el filtro por
+vendedora. Esos se cancelan desde la caja, donde tambien se reimprime el
+ticket.
+
 ## Ventas
 
 La pantalla **Ventas** es la lista de cada venta, de la tienda (lo que cobró

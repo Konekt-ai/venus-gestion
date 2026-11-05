@@ -868,13 +868,13 @@ console.log("\nVentas de la tienda (escritas por la caja)");
 // Se crean solo las columnas que bodega lee, como las deja la caja.
 db.exec(`
   CREATE TABLE caja_ventas (id TEXT PRIMARY KEY, folio TEXT, fecha TEXT, vendedora TEXT,
-    estado TEXT, piezas INTEGER, descuento INTEGER, total INTEGER);
+    estado TEXT, piezas INTEGER, descuento INTEGER, total INTEGER, caja TEXT NOT NULL DEFAULT 'C1');
   CREATE TABLE caja_venta_lineas (id INTEGER PRIMARY KEY AUTOINCREMENT, venta_id TEXT,
     modelo_id INTEGER, codigo TEXT, descripcion TEXT, piezas INTEGER, precio INTEGER,
     importe INTEGER, sin_respaldo INTEGER DEFAULT 0);
 `);
 db.prepare(
-  `INSERT INTO caja_ventas VALUES ('t1', 'C1-000001', datetime('now','localtime'), 'ANA', 'cobrada', 1, 0, 50000)`
+  `INSERT INTO caja_ventas VALUES ('t1', 'C1-000001', datetime('now','localtime'), 'ANA', 'cobrada', 1, 0, 50000, 'C1')`
 ).run();
 db.prepare(
   `INSERT INTO caja_venta_lineas (venta_id, modelo_id, codigo, descripcion, piezas, precio, importe)
@@ -899,6 +899,37 @@ iguales(
   ventasLib.ventasIndividuales("hoy", "tienda")[0]?.renglones[0].precio_lista,
   null
 );
+
+// La caja tambien cobra en el tianguis (el SUNMI): su caja empieza con T.
+db.prepare(
+  `INSERT INTO caja_ventas (id, folio, fecha, vendedora, estado, piezas, descuento, total, caja)
+   VALUES ('t2', 'T1-000001', datetime('now','localtime'), 'LUPITA', 'cobrada', 2, 0, 70000, 'T1')`
+).run();
+db.prepare(
+  `INSERT INTO caja_venta_lineas (venta_id, modelo_id, codigo, descripcion, piezas, precio, importe, precio_lista)
+   VALUES ('t2', ?, 'VD 777', 'PRUEBA', 2, 35000, 70000, 40000)`
+).run(idLugares);
+
+const soloTienda = ventasLib.resumenVentas("hoy", "tienda");
+const soloTianguis = ventasLib.resumenVentas("hoy", "tianguis");
+iguales("el ticket T1 no cuenta en la tienda", soloTienda.total, 50000);
+iguales("el ticket T1 cuenta en el tianguis, junto con el del celular", soloTianguis.total, 120000 + 70000);
+iguales("en Todo, el ticket T1 suma del lado del tianguis", ventasLib.resumenVentas("hoy").totalTianguis, 190000);
+iguales(
+  "en la lista, el ticket T1 sale como del tianguis",
+  ventasLib.ventasIndividuales("hoy", "tianguis").find((v) => v.folio === "T1-000001")?.origen,
+  "tianguis"
+);
+
+const tianguisLib = await import("../src/lib/tianguis.ts");
+const delDia = tianguisLib.ventasDelDia(tianguisLib.hoy());
+const renglonT1 = delDia.find((v) => v.folio === "T1-000001");
+comprobar(
+  "Tianguis -> Ventas trae el renglon del ticket T1 con su importe",
+  renglonT1 && renglonT1.piezas === 2 && renglonT1.importe === 70000 && renglonT1.persona === "LUPITA",
+  JSON.stringify(renglonT1)
+);
+comprobar("y sigue trayendo las del celular", delDia.some((v) => v.folio === "" && v.persona === "Lupita"));
 
 // ---------------------------------------------------------------
 db.close();

@@ -4,10 +4,11 @@ import { getDb } from "./db";
 /**
  * Lo que se vendio: en la tienda y en el tianguis.
  *
- * Las ventas de la tienda las escribe la caja, que trabaja sobre esta
- * misma base de datos; aqui nunca se escriben, solo se leen. Las del
- * tianguis son de bodega (tianguis_ventas). Este archivo junta las dos
- * para la pantalla Ventas, y todo es de puras consultas.
+ * Las ventas de la caja las escribe la caja, que trabaja sobre esta misma
+ * base de datos; aqui nunca se escriben, solo se leen. La caja cobra en la
+ * tienda y tambien en el tianguis (el SUNMI, caja T1). Las del tianguis
+ * registradas desde el celular son de bodega (tianguis_ventas). Este
+ * archivo junta todo para la pantalla Ventas, y son puras consultas.
  *
  * Las tablas de la caja pueden no existir todavia: mientras no se
  * instale la caja en la tienda, esta base solo tiene lo de bodega. En
@@ -36,7 +37,7 @@ export function hayCaja(): boolean {
  */
 let cajaConPrecioLista = false;
 
-function cajaGuardaPrecioLista(): boolean {
+export function cajaGuardaPrecioLista(): boolean {
   if (cajaConPrecioLista) return true;
   const columnas = getDb().prepare("PRAGMA table_info(caja_venta_lineas)").all() as { name: string }[];
   if (columnas.some((c) => c.name === "precio_lista")) cajaConPrecioLista = true;
@@ -57,6 +58,20 @@ export const PERIODOS: { valor: Periodo; nombre: string }[] = [
   { valor: "mes", nombre: "Ultimos 30 dias" },
   { valor: "todo", nombre: "Todo" },
 ];
+
+/**
+ * De que lado es un ticket de la caja. La caja del tianguis se llama con T
+ * (T1) y la de la tienda con cualquier otra letra (C1): es la misma regla
+ * que usa la caja para saber de que cuenta de piezas descontar.
+ */
+const ORIGEN_DE_CAJA = "CASE WHEN caja LIKE 'T%' THEN 'tianguis' ELSE 'tienda' END";
+
+/** Los tickets de la caja que tocan segun el lado que se pidio. */
+function filtroDeCaja(origen: Origen): string {
+  if (origen === "tienda") return "caja NOT LIKE 'T%'";
+  if (origen === "tianguis") return "caja LIKE 'T%'";
+  return "1";
+}
 
 /** De donde salio la venta. 'todo' junta las dos. */
 export type Origen = "todo" | "tienda" | "tianguis";
@@ -93,12 +108,15 @@ function desde(periodo: Periodo): string {
  */
 function ventasUnidas(origen: Origen): string {
   const partes: string[] = [];
-  if (origen !== "tianguis" && hayCaja()) {
+  // La caja cobra en la tienda y tambien en el tianguis (el SUNMI): sus
+  // tickets del tianguis llevan folio de una caja que empieza con T.
+  if (hayCaja()) {
     partes.push(`
-      SELECT 'tienda' AS origen, fecha, vendedora,
+      SELECT ${ORIGEN_DE_CAJA} AS origen, fecha, vendedora,
              CASE WHEN estado = 'cobrada' THEN 1 ELSE 0 END AS valida,
              piezas, total
-        FROM caja_ventas`);
+        FROM caja_ventas
+       WHERE ${filtroDeCaja(origen)}`);
   }
   if (origen !== "tienda") {
     partes.push(`
@@ -218,16 +236,17 @@ export function ventasIndividuales(
   const quien = vendedora.trim();
   const ventas: VentaIndividual[] = [];
 
-  if (origen !== "tianguis" && hayCaja()) {
+  if (hayCaja()) {
     const tickets = db
       .prepare(
-        `SELECT id, folio, fecha, vendedora, estado, piezas, descuento, total
+        `SELECT id, folio, fecha, vendedora, estado, piezas, descuento, total, ${ORIGEN_DE_CAJA} AS origen
            FROM caja_ventas
-          WHERE date(fecha) >= ? AND (? = '' OR trim(vendedora) = ?)
+          WHERE date(fecha) >= ? AND (? = '' OR trim(vendedora) = ?) AND ${filtroDeCaja(origen)}
           ORDER BY fecha DESC
           LIMIT ?`
       )
       .all(inicio, quien, quien, limite) as {
+      origen: "tienda" | "tianguis";
       id: string;
       folio: string;
       fecha: string;
@@ -253,8 +272,8 @@ export function ventasIndividuales(
         precio_lista: r.precio_lista !== null && r.precio_lista !== r.precio ? r.precio_lista : null,
       }));
       ventas.push({
-        origen: "tienda",
-        clave: `tienda-${t.id}`,
+        origen: t.origen,
+        clave: `caja-${t.id}`,
         folio: t.folio,
         fecha: t.fecha,
         vendedora: t.vendedora,

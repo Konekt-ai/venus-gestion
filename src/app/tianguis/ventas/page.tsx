@@ -40,7 +40,7 @@ export default async function PaginaVentasTianguis({ searchParams }: { searchPar
   const ventas = ventasDelDia(dia);
   const vendidas = ventas.filter((v) => v.estado === "vendida");
   const piezas = vendidas.reduce((s, v) => s + v.piezas, 0);
-  const dinero = vendidas.reduce((s, v) => s + v.piezas * v.precio, 0);
+  const dinero = vendidas.reduce((s, v) => s + v.importe, 0);
 
   return (
     <div className="space-y-4">
@@ -86,7 +86,7 @@ export default async function PaginaVentasTianguis({ searchParams }: { searchPar
               const cancelada = v.estado === "cancelada";
               return (
                 <li
-                  key={v.id}
+                  key={`${v.folio || "celular"}-${v.id}`}
                   className={`flex items-center gap-3 px-3 py-2.5 sm:px-4 ${cancelada ? "opacity-55" : ""}`}
                 >
                   <FotoModelo foto={v.foto || null} descripcion={v.descripcion} tamano="mini" />
@@ -104,6 +104,7 @@ export default async function PaginaVentasTianguis({ searchParams }: { searchPar
                     <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--color-humo)]">
                       {v.fecha.slice(11, 16)}
                       {v.persona && ` · ${v.persona}`}
+                      {v.folio && ` · Ticket ${v.folio}`}
                       {cancelada && <Insignia tono="alto">Cancelada</Insignia>}
                     </p>
                   </div>
@@ -111,12 +112,14 @@ export default async function PaginaVentasTianguis({ searchParams }: { searchPar
                     <span
                       className={`text-lg leading-none font-bold tabular-nums ${cancelada ? "line-through" : ""}`}
                     >
-                      {pesos(v.piezas * v.precio)}
+                      {pesos(v.importe)}
                     </span>
                     <span className="mt-0.5 text-[0.7rem] text-[var(--color-humo)]">
                       {v.piezas} {v.piezas === 1 ? "pieza" : "piezas"}
                     </span>
-                    {!cancelada && <CancelarVentaTianguis ventaId={v.id} />}
+                    {/* Lo cobrado en la caja del tianguis se cancela desde la
+                        caja, donde tambien se reimprime el ticket. */}
+                    {!cancelada && !v.folio && <CancelarVentaTianguis ventaId={v.id} />}
                   </div>
                 </li>
               );

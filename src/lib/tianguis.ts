@@ -2,6 +2,7 @@ import "server-only";
 import { getDb } from "./db";
 import { conFotosReales } from "./consultas";
 import { preciosDeModelos } from "./precios";
+import { cajaGuardaPrecioLista, hayCaja } from "./ventas";
 
 /**
  * Lo que se lee del tianguis.
@@ -43,9 +44,19 @@ export function inventarioTianguis(): ModeloTianguis[] {
   return conFotosReales(filas.map((f) => ({ ...f, precio: precios.get(f.id) ?? null })));
 }
 
-/** Una venta del tianguis con su precio por pieza, en centavos. */
+/**
+ * Una venta del tianguis con su precio por pieza, en centavos.
+ *
+ * Puede venir del celular (tianguis_ventas, un modelo por venta) o de la
+ * caja del tianguis (el SUNMI): en ese caso es un renglon de un ticket, con
+ * su folio, y se cancela desde la caja, no desde aqui.
+ */
 export type VentaDelTianguis = {
   id: number;
+  /** Folio del ticket de la caja (T1-000001); vacio si se registro en el celular. */
+  folio: string;
+  /** Lo que se cobro por el renglon; en la caja ya trae su parte del descuento. */
+  importe: number;
   modelo_id: number;
   codigo: string;
   descripcion: string;
@@ -61,9 +72,12 @@ export type VentaDelTianguis = {
 
 /** Dias que tienen ventas, del mas reciente al mas viejo. */
 export function diasConVentas(limite = 30): string[] {
+  const deCaja = hayCaja()
+    ? " UNION SELECT DISTINCT date(fecha) AS dia FROM caja_ventas WHERE caja LIKE 'T%'"
+    : "";
   const filas = getDb()
     .prepare(
-      `SELECT DISTINCT date(fecha) AS dia FROM tianguis_ventas
+      `SELECT dia FROM (SELECT DISTINCT date(fecha) AS dia FROM tianguis_ventas${deCaja})
         ORDER BY dia DESC LIMIT ?`
     )
     .all(limite) as { dia: string }[];
@@ -79,13 +93,33 @@ export function hoy(): string {
 export function ventasDelDia(dia: string): VentaDelTianguis[] {
   const filas = getDb()
     .prepare(
-      `SELECT v.id, v.modelo_id, m.codigo, m.descripcion, m.foto, v.piezas, v.precio,
-              v.precio_lista, v.persona, v.estado, v.fecha
+      `SELECT v.id, '' AS folio, v.piezas * v.precio AS importe, v.modelo_id, m.codigo, m.descripcion,
+              m.foto, v.piezas, v.precio, v.precio_lista, v.persona, v.estado, v.fecha
          FROM tianguis_ventas v
          JOIN modelos m ON m.id = v.modelo_id
         WHERE date(v.fecha) = ?
         ORDER BY v.fecha DESC, v.id DESC`
     )
     .all(dia) as VentaDelTianguis[];
+
+  // Lo que cobro la caja del tianguis, renglon por renglon.
+  if (hayCaja()) {
+    const deCaja = getDb()
+      .prepare(
+        `SELECT l.id, v.folio, l.importe, COALESCE(l.modelo_id, 0) AS modelo_id, l.codigo, l.descripcion,
+                COALESCE(m.foto, '') AS foto, l.piezas, l.precio,
+                ${cajaGuardaPrecioLista() ? "l.precio_lista" : "NULL"} AS precio_lista,
+                v.vendedora AS persona,
+                CASE WHEN v.estado = 'cobrada' THEN 'vendida' ELSE 'cancelada' END AS estado, v.fecha
+           FROM caja_venta_lineas l
+           JOIN caja_ventas v ON v.id = l.venta_id
+           LEFT JOIN modelos m ON m.id = l.modelo_id
+          WHERE v.caja LIKE 'T%' AND date(v.fecha) = ?`
+      )
+      .all(dia) as VentaDelTianguis[];
+    filas.push(...deCaja);
+    filas.sort((a, b) => b.fecha.localeCompare(a.fecha));
+  }
+
   return conFotosReales(filas);
 }
