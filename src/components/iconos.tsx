@@ -163,6 +163,15 @@ export function IconoEditar(p: Props) {
   );
 }
 
+/** Tres rayas: abre el menu de secciones en el celular. */
+export function IconoMenu(p: Props) {
+  return (
+    <Base {...p}>
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    </Base>
+  );
+}
+
 export function IconoCerrar(p: Props) {
   return (
     <Base {...p}>

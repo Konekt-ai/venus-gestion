@@ -124,7 +124,7 @@ export default async function PaginaMovimientos({ searchParams }: { searchParams
                         >
                           <span className="min-w-0">
                             <span className="codigo block text-sm">{mv.modelo_codigo}</span>
-                            <span className="block truncate text-xs text-[var(--color-humo)]">
+                            <span className="line-clamp-2 text-xs text-[var(--color-humo)]">
                               {mv.modelo_descripcion}
                             </span>
                             <span className="mt-1 flex flex-wrap items-center gap-1.5">

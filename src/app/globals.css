@@ -62,7 +62,6 @@ html {
   /* Cuando el navegador desplaza solo para ensenar el campo recien
      enfocado, que no lo deje debajo de la barra de abajo ni del
      encabezado pegajoso. */
-  scroll-padding-bottom: calc(4.4rem + env(safe-area-inset-bottom, 0px));
   scroll-padding-top: calc(4.25rem + env(safe-area-inset-top, 0px));
 }
 
@@ -82,7 +81,14 @@ body {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-.espacio-barra-inferior {
+/* La barra de abajo del celular solo existe dentro del tianguis. Cuando
+   esta, el contenido termina por encima de ella y el navegador no deja un
+   campo enfocado debajo. */
+html:has(.barra-movil) {
+  scroll-padding-bottom: calc(4.4rem + env(safe-area-inset-bottom, 0px));
+}
+
+html:has(.barra-movil) .espacio-barra-inferior {
   padding-bottom: calc(4.4rem + env(safe-area-inset-bottom, 0px));
 }
 

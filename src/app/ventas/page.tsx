@@ -280,7 +280,9 @@ function TarjetaVenta({ venta }: { venta: VentaIndividual }) {
             className="flex items-start justify-between gap-3 border-b border-dashed border-[var(--color-linea)] py-2 last:border-b-0"
           >
             <div className="min-w-0">
-              <p className="truncate">
+              {/* Sin truncar: en el celular la descripcion se cortaba casi
+                  entera. Si no cabe, baja al siguiente renglon. */}
+              <p className="break-words">
                 {r.modelo_id ? (
                   <Link href={`/modelos/${r.modelo_id}`} className="codigo hover:underline">
                     {r.codigo}

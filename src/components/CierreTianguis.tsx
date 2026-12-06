@@ -180,7 +180,7 @@ export function CierreTianguis({
                     <FotoModelo foto={m.foto || null} descripcion={m.descripcion} tamano="mini" />
                     <span className="min-w-0 flex-1">
                       <span className="codigo block text-base">{m.codigo}</span>
-                      <span className="block truncate text-xs text-[var(--color-humo)]">
+                      <span className="line-clamp-2 text-xs text-[var(--color-humo)]">
                         {m.descripcion}
                       </span>
                       <span

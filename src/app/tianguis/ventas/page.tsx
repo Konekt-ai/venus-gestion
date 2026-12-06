@@ -92,7 +92,7 @@ export default async function PaginaVentasTianguis({ searchParams }: { searchPar
                   <FotoModelo foto={v.foto || null} descripcion={v.descripcion} tamano="mini" />
                   <div className="min-w-0 flex-1">
                     <p className={`codigo text-base ${cancelada ? "line-through" : ""}`}>{v.codigo}</p>
-                    <p className="truncate text-xs text-[var(--color-humo)]">{v.descripcion}</p>
+                    <p className="line-clamp-2 text-xs text-[var(--color-humo)]">{v.descripcion}</p>
                     <p className="mt-0.5 text-sm tabular-nums">
                       {v.piezas} × {pesos(v.precio)}
                       {v.precio_lista !== null && v.precio_lista !== v.precio && (
